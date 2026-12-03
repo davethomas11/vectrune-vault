@@ -57,6 +57,10 @@ view:
                 dt:
                     code "removed = vault.delete local request"
                 dd "Deletes an allowlisted secret key from the OS keychain."
+        section:
+            h2 "Security and platform notes"
+            p "Bind local apps exposing vault routes to host = 127.0.0.1 and require an explicit auth header (such as Authorization: Bearer) on mutating routes so websites cannot trigger them via cross-site requests. Set read_only = true when routes only read secrets."
+            p "macOS Keychain, Windows Credential Manager, and Linux Freedesktop Secret Service (GNOME Keyring / KWallet) persist secrets across reboots. On headless Linux without a D-Bus Secret Service daemon, Vectrune Vault falls back to the in-memory Linux kernel keyring (keyutils)."
 
 @Style/usage
 rules:

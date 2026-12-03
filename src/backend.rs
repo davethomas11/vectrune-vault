@@ -63,7 +63,9 @@ pub enum VaultError {
 /// Pluggable secrets backend trait.
 ///
 /// `local` uses the OS-native encrypted credential store via `keyring`
-/// (macOS Keychain, Windows Credential Manager, Linux kernel keyring).
+/// (macOS Keychain, Windows Credential Manager, and on Linux: Freedesktop
+/// Secret Service for reboot-persistent storage with automatic `keyutils`
+/// fallback on headless systems without D-Bus).
 /// Future cloud providers (`aws-ssm`, `azure-keyvault`, etc.) implement this same trait.
 pub trait VaultBackend: Send + Sync {
     fn get(&self, key: &str) -> Result<String, VaultError>;
@@ -86,8 +88,23 @@ impl LocalKeyringBackend {
     pub fn new(service: String) -> Self {
         Self { service }
     }
+
+    #[cfg(target_os = "linux")]
+    fn secret_service_credential(&self, key: &str) -> Result<Box<keyring::Credential>, VaultError> {
+        keyring::secret_service::default_credential_builder()
+            .build(None, &self.service, key)
+            .map_err(|e| VaultError::Backend(format!("secret-service init failed: {e}")))
+    }
+
+    #[cfg(target_os = "linux")]
+    fn keyutils_credential(&self, key: &str) -> Result<Box<keyring::Credential>, VaultError> {
+        keyring::keyutils::default_credential_builder()
+            .build(None, &self.service, key)
+            .map_err(|e| VaultError::Backend(format!("keyutils init failed: {e}")))
+    }
 }
 
+#[cfg(not(target_os = "linux"))]
 impl VaultBackend for LocalKeyringBackend {
     fn get(&self, key: &str) -> Result<String, VaultError> {
         let entry = keyring::Entry::new(&self.service, key)
@@ -114,6 +131,63 @@ impl VaultBackend for LocalKeyringBackend {
             Ok(()) => Ok(()),
             Err(keyring::Error::NoEntry) => Err(VaultError::NotFound(key.to_string())),
             Err(e) => Err(VaultError::Backend(format!("keyring delete failed: {e}"))),
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl VaultBackend for LocalKeyringBackend {
+    fn get(&self, key: &str) -> Result<String, VaultError> {
+        let cred = self.secret_service_credential(key)?;
+        match cred.get_password() {
+            Ok(secret) => Ok(secret),
+            Err(keyring::Error::NoEntry) => Err(VaultError::NotFound(key.to_string())),
+            Err(keyring::Error::NoStorageAccess(_)) => {
+                let fallback = self.keyutils_credential(key)?;
+                match fallback.get_password() {
+                    Ok(secret) => Ok(secret),
+                    Err(keyring::Error::NoEntry) => Err(VaultError::NotFound(key.to_string())),
+                    Err(e) => Err(VaultError::Backend(format!("keyutils read failed: {e}"))),
+                }
+            }
+            Err(e) => Err(VaultError::Backend(format!(
+                "secret-service read failed: {e}"
+            ))),
+        }
+    }
+
+    fn set(&self, key: &str, value: &str) -> Result<(), VaultError> {
+        let cred = self.secret_service_credential(key)?;
+        match cred.set_password(value) {
+            Ok(()) => Ok(()),
+            Err(keyring::Error::NoStorageAccess(_)) => {
+                let fallback = self.keyutils_credential(key)?;
+                fallback
+                    .set_password(value)
+                    .map_err(|e| VaultError::Backend(format!("keyutils write failed: {e}")))
+            }
+            Err(e) => Err(VaultError::Backend(format!(
+                "secret-service write failed: {e}"
+            ))),
+        }
+    }
+
+    fn delete(&self, key: &str) -> Result<(), VaultError> {
+        let cred = self.secret_service_credential(key)?;
+        match cred.delete_credential() {
+            Ok(()) => Ok(()),
+            Err(keyring::Error::NoEntry) => Err(VaultError::NotFound(key.to_string())),
+            Err(keyring::Error::NoStorageAccess(_)) => {
+                let fallback = self.keyutils_credential(key)?;
+                match fallback.delete_credential() {
+                    Ok(()) => Ok(()),
+                    Err(keyring::Error::NoEntry) => Err(VaultError::NotFound(key.to_string())),
+                    Err(e) => Err(VaultError::Backend(format!("keyutils delete failed: {e}"))),
+                }
+            }
+            Err(e) => Err(VaultError::Backend(format!(
+                "secret-service delete failed: {e}"
+            ))),
         }
     }
 }

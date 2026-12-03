@@ -162,6 +162,16 @@ fn read_only_vault_blocks_writes() {
             }),
         );
         assert_eq!(set_resp["outcome"], "failed");
+
+        let (_, del_resp) = call_invoke(
+            instance,
+            &json!({
+                "version": 1,
+                "action": "extension.execute",
+                "input": { "action": "vault.delete", "input": { "key": "token" } }
+            }),
+        );
+        assert_eq!(del_resp["outcome"], "failed");
         vectrune_extension_destroy(instance);
     }
 }

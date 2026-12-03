@@ -2,6 +2,7 @@ import "pkg:vault"
 
 @App
 type = REST
+host = 127.0.0.1
 port = 3198
 
 @Vault/local
@@ -9,9 +10,14 @@ type = "local"
 service = "vectrune"
 allow_keys = ["cloudflare-account-id", "cloudflare-api-token"]
 
+# Note: In real apps, protect mutating local routes with an explicit auth header
+# (e.g. Authorization: Bearer ...) so websites cannot trigger them via cross-site
+# browser requests, or set `read_only = true` on @Vault when only reading secrets.
+
 @Route/POST /secrets
 run:
-    req = parse-json body
+    parse-json
+    req = {"key": body.key, "value": body.value}
     res = vault.set local req
     respond 200 res
 
