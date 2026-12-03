@@ -1,0 +1,22 @@
+version = 1
+
+[package]
+name = "vectrune-vault"
+version = "0.1.0"
+description = "Cross-platform OS-native local secrets vault (@Vault) for Vectrune apps (macOS Keychain, Windows Credential Manager, Linux keyring) with pluggable backend architecture"
+license = "MIT"
+repository = "https://github.com/davethomas11/vectrune-vault"
+readme = "README.md"
+keywords = ["vault", "secrets", "keychain", "keyring", "security"]
+
+[compatibility]
+vectrune = ">=0.3.14"
+hosts = ["native"]
+app_types = ["REST"]
+
+[native]
+owner = "vault"
+actions = ["vault.get", "vault.set", "vault.delete", "vault.has"]
+
+[native.sections]
+Vault = "vault"

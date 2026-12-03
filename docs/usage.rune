@@ -1,0 +1,105 @@
+#!RUNE
+
+@App
+name = Vectrune Vault usage guide
+type = REST
+
+@Frontend
+type = rune-web
+path = %ROOT%
+page = usage
+
+@Page/usage
+title = Vectrune Vault — How to use
+style = usage
+view:
+    main:
+        h1 "Vectrune Vault"
+        p .lead "Cross-platform OS-native local secrets vault for Vectrune apps: macOS Keychain, Windows Credential Manager, and Linux keyring — with a pluggable backend design."
+        nav aria-label="Project links":
+            a href=https://vectrune.com/artifacts/ "Add-on catalog"
+            a href=https://github.com/davethomas11/vectrune-vault/releases "Release downloads"
+            a href=https://github.com/davethomas11/vectrune-vault/tree/main/examples "Runnable examples"
+        section:
+            h2 "Install and approve"
+            p "Use Vectrune v0.3.14 or newer with native package support. Replace LIBRARY with the matching shared library from the release archive."
+            pre:
+                code "vectrune deps add vault"
+                code "vectrune native approve vault LIBRARY"
+        section:
+            h2 "Rune import"
+            pre:
+                code "import \"pkg:vault\""
+            p "Enables @Vault sections and vault.* actions in native REST apps."
+        section:
+            h2 "Section"
+            dl:
+                dt:
+                    code "@Vault/<instance>"
+                dd "Configures a scoped secrets vault. Set type to local (default) or memory (for tests), service for the OS keychain namespace, and allow_keys to explicitly allowlist accessible secret keys."
+            pre:
+                code "@Vault/local"
+                code "type = \"local\""
+                code "service = \"vectrune\""
+                code "allow_keys = [\"cloudflare-account-id\", \"cloudflare-api-token\"]"
+        section:
+            h2 "Package commands"
+            dl:
+                dt:
+                    code "secret = vault.get local request"
+                dd "Reads an allowlisted secret key from the OS keychain and returns key and value."
+                dt:
+                    code "saved = vault.set local request"
+                dd "Stores or updates an allowlisted secret key unless read_only is true."
+                dt:
+                    code "status = vault.has local request"
+                dd "Checks whether an allowlisted secret exists without returning its value."
+                dt:
+                    code "removed = vault.delete local request"
+                dd "Deletes an allowlisted secret key from the OS keychain."
+
+@Style/usage
+rules:
+    body:
+        margin = 0
+        background = #f2f7f5
+        color = #18373c
+        font-family = system-ui, sans-serif
+        line-height = 1.6
+    main:
+        max-width = 48rem
+        margin = 0 auto
+        padding = 2.5rem 1rem
+    h1:
+        margin = 0
+        font-size = clamp(2rem, 5vw, 3.25rem)
+        line-height = 1.15
+    h2:
+        margin-top = 0
+        line-height = 1.25
+    .lead:
+        font-size = 1.15rem
+    nav:
+        display = flex
+        flex-wrap = wrap
+        gap = 0.5rem 1.25rem
+        margin-bottom = 1.5rem
+    a:
+        color = #215d62
+    section:
+        padding = clamp(1rem, 3vw, 1.5rem)
+        background = #ffffff
+        border = 1px solid #d5e4df
+        border-radius = 0.8rem
+        margin-bottom = 1rem
+    pre:
+        padding = 0.85rem 1rem
+        background = #18373c
+        color = #ffffff
+        border-radius = 0.5rem
+        overflow-x = auto
+    pre code:
+        display = block
+        min-height = 1.6em
+    dd:
+        margin = 0 0 1rem

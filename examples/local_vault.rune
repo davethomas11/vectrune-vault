@@ -1,0 +1,28 @@
+import "pkg:vault"
+
+@App
+type = REST
+port = 3198
+
+@Vault/local
+type = "local"
+service = "vectrune"
+allow_keys = ["cloudflare-account-id", "cloudflare-api-token"]
+
+@Route/POST /secrets
+run:
+    req = parse-json body
+    res = vault.set local req
+    respond 200 res
+
+@Route/GET /secrets/{key}/exists
+run:
+    req = {"key": key}
+    res = vault.has local req
+    respond 200 res
+
+@Route/DELETE /secrets/{key}
+run:
+    req = {"key": key}
+    res = vault.delete local req
+    respond 200 res
