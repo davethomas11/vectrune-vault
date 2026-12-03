@@ -1,6 +1,6 @@
 [package]
 name = "vectrune_vault"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 publish = false
 description = "Vectrune native extension for OS-native local secrets management (@Vault) with pluggable backend trait"

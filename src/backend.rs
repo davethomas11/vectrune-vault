@@ -1,4 +1,5 @@
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
+use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Mutex;
 
@@ -8,9 +9,42 @@ pub struct VaultConfig {
     #[serde(rename = "type", default = "default_backend_type")]
     pub backend_type: String,
     pub service: String,
+    #[serde(deserialize_with = "deserialize_allow_keys")]
     pub allow_keys: Vec<String>,
     #[serde(default)]
     pub read_only: bool,
+}
+
+fn deserialize_allow_keys<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let val = Value::deserialize(deserializer)?;
+    match val {
+        Value::Array(items) => items
+            .into_iter()
+            .map(|v| {
+                v.as_str()
+                    .map(String::from)
+                    .ok_or_else(|| serde::de::Error::custom("allow_keys entries must be strings"))
+            })
+            .collect(),
+        Value::String(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.starts_with('[') {
+                serde_json::from_str::<Vec<String>>(trimmed).map_err(serde::de::Error::custom)
+            } else {
+                Ok(trimmed
+                    .split(',')
+                    .map(|s| s.trim().trim_matches('"').trim_matches('\'').to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect())
+            }
+        }
+        _ => Err(serde::de::Error::custom(
+            "allow_keys must be an array of strings or comma-separated string",
+        )),
+    }
 }
 
 fn default_backend_type() -> String {
